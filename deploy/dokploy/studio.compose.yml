@@ -1,0 +1,13 @@
+# GlitchTip Studio sozinho, para um Dokploy que JÁ TEM GlitchTip.
+# Dokploy: Create Service → Compose → cole este arquivo (ou aponte para ele no Git).
+# Em Environment defina GLITCHTIP_URL; em Domains aponte o domínio para o serviço
+# "studio", porta 5190.
+services:
+  studio:
+    image: ghcr.io/going2custom/glitchtip-studio:latest
+    restart: unless-stopped
+    environment:
+      GTS_ALLOWED_TARGETS: ${GLITCHTIP_URL:?defina GLITCHTIP_URL, ex. https://erros.cliente.com}
+      GTS_DEFAULT_URL: ${GLITCHTIP_URL}
+    expose:
+      - "5190"

@@ -1,0 +1,63 @@
+# GlitchTip + Postgres + GlitchTip Studio, para um cliente que ainda NÃO TEM GlitchTip.
+# Dokploy: Create Service → Compose → cole este arquivo.
+# Em Environment defina (gere segredos novos para cada cliente):
+#   GLITCHTIP_DOMAIN=https://erros.cliente.com
+#   SECRET_KEY=<openssl rand -base64 48>
+#   POSTGRES_PASSWORD=<openssl rand -hex 24>
+#   DEFAULT_FROM_EMAIL=no-reply@cliente.com
+#   EMAIL_URL=smtp://usuario:senha@smtp.cliente.com:587   (opcional, para convites e alertas)
+# Em Domains: erros.cliente.com → serviço "glitchtip", porta 8000;
+#             studio.cliente.com → serviço "studio", porta 5190.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_DB: glitchtip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip"]
+      interval: 10s
+      retries: 10
+
+  glitchtip:
+    image: glitchtip/glitchtip:6.2.6
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY}
+      DATABASE_URL: postgres://glitchtip:${POSTGRES_PASSWORD}@postgres:5432/glitchtip
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?defina GLITCHTIP_DOMAIN}
+      CSRF_TRUSTED_ORIGINS: ${GLITCHTIP_DOMAIN}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-no-reply@example.com}
+      EMAIL_URL: ${EMAIL_URL:-consolemail://}
+      VALKEY_URL: ""
+      SERVER_ROLE: all_in_one
+      ENABLE_USER_REGISTRATION: "False"
+      ENABLE_ORGANIZATION_CREATION: "False"
+      GLITCHTIP_RETENTION_DAYS: ${GLITCHTIP_RETENTION_DAYS:-30}
+      GRANIAN_WORKERS: ${GRANIAN_WORKERS:-1}
+      GRANIAN_WORKERS_MAX_RSS: ${GRANIAN_WORKERS_MAX_RSS:-512}
+      DATABASE_POOL_MAX_SIZE: ${DATABASE_POOL_MAX_SIZE:-5}
+    volumes:
+      - uploads:/code/uploads
+    expose:
+      - "8000"
+
+  studio:
+    image: ghcr.io/going2custom/glitchtip-studio:latest
+    restart: unless-stopped
+    environment:
+      GTS_ALLOWED_TARGETS: ${GLITCHTIP_DOMAIN}
+      GTS_DEFAULT_URL: ${GLITCHTIP_DOMAIN}
+    expose:
+      - "5190"
+
+volumes:
+  pg-data:
+  uploads:
